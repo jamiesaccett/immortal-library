@@ -55,6 +55,19 @@ function repairReadingOrder(){
  return changed
 }
 function persist(){try{localStorage.setItem(key,JSON.stringify(books))}catch(e){alert('Browser storage unavailable. Export a backup before closing.')}render()}if(books.length&&localStorage.getItem(key+'-reading-order-version')!=='3'){try{localStorage.setItem(key+'-before-reading-order-v3',JSON.stringify(books));if(repairReadingOrder())localStorage.setItem(key,JSON.stringify(books));localStorage.setItem(key+'-reading-order-version','3')}catch(e){/* existing library remains available */}}
+// One-time library update: completed Deliciously Dark Fairytales.
+if(localStorage.getItem(key+'-fairytales-v1')!=='1'){try{
+ const titles=['A Ruin of Roses','A Throne of Ruin','A Kingdom of Ruin','A Queen of Ruin','A Cage of Crimson','A Cage of Kingdoms'];
+ const next=books.map(b=>({...b}));
+ for(const [i,title] of titles.entries()){
+  const existing=next.find(b=>normTitle(b.title)===normTitle(title)&&(!b.author||normTitle(b.author).replace(/ /g,'')==='kfbreene'));
+  if(existing){existing.status='Finished';existing.series='Deliciously Dark Fairytales';existing.number=String(i+1)}
+  else next.push({id:'ddf-kfb-'+(i+1),title,author:'K.F. Breene',series:'Deliciously Dark Fairytales',number:String(i+1),status:'Finished',color:'#35594c',rating:0});
+ }
+ localStorage.setItem(key+'-before-fairytales-v1',JSON.stringify(books));
+ localStorage.setItem(key,JSON.stringify(next));books=next;
+ localStorage.setItem(key+'-fairytales-v1','1');
+}catch(e){/* preserve existing library if storage is unavailable */}}
 function universeOf(b){let v=String(b.series||'').trim();if(/^night (huntress|prince|rebel)/i.test(v))return 'Night Huntress Universe';if(/^(?:(?:the )?other realm|other (?:wolf|witch|detective))/i.test(v))return 'The Other Realm';if(/^midnight empire/i.test(v))return 'Midnight Empire';if(/^guild codex/i.test(v))return 'Guild Codex';return v&&!/^standalone$/i.test(v)?v:'Standalone'}
 function universeSeriesRank(b){let v=String(b.series||'').toLowerCase();let groups=universeOf(b)==='Night Huntress Universe'?[/^night huntress$/,/^night huntress world/,/bones pov/,/^night prince/,/^night rebel/,/novella/,/bonus/]:[/glimmer/,/court/,/other wolf/,/other witch/,/other detective/];let i=groups.findIndex(re=>re.test(v));return i<0?99:i}
 function universeCases(visible,n,grouped){let out=[];let add=(list,name)=>{for(let i=0;i<list.length;i+=n*3)out.push({items:list.slice(i,i+n*3),name:name?(name+(list.length>n*3?' · '+(Math.floor(i/(n*3))+1):'')):'',offset:i})};if(grouped){let map=new Map();for(let b of visible){let u=universeOf(b);if(!map.has(u))map.set(u,[]);map.get(u).push(b)}let order=['Night Huntress Universe','The Other Realm','The Light','Awakening','Midnight Empire','Guild Codex','Standalone'];let rank=u=>order.includes(u)?order.indexOf(u):5.5;for(let u of [...map.keys()].sort((a,b)=>rank(a)-rank(b)||a.localeCompare(b))){let list=map.get(u);list.sort((a,b)=>universeSeriesRank(a)-universeSeriesRank(b)||sortBySeries(a,b));add(list,u)}}else add(visible,'');return out.length?out:[{items:[],name:'',offset:0}]}
